@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>One Choice Too Fast — Romeo & Juliet Theme Game</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 0; background:#111; color:#f2f2f2; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 24px; }
+    .card { background:#1b1b1b; border:1px solid #2a2a2a; border-radius: 14px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    .sub { opacity:.85; margin: 0 0 14px; }
+    .meters { display:flex; gap: 14px; flex-wrap: wrap; margin: 14px 0 10px; }
+    .meter { flex: 1 1 240px; background:#141414; border:1px solid #2a2a2a; border-radius: 12px; padding: 12px; }
+    .label { display:flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; opacity:.9; }
+    .bar { height: 10px; background:#2a2a2a; border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; width: 0%; background: #f2f2f2; transition: width .35s ease; }
+    .quote { margin: 12px 0 0; padding: 12px; border-left: 4px solid #f2f2f2; background:#151515; border-radius: 10px; opacity:.95; }
+    .scene { margin-top: 12px; font-size: 18px; line-height: 1.45; }
+    .choices { margin-top: 14px; display: grid; gap: 10px; }
+    button {
+      appearance: none; border:1px solid #2a2a2a; background:#101010; color:#f2f2f2;
+      padding: 12px 12px; border-radius: 12px; font-size: 15px; text-align:left;
+      cursor: pointer; transition: transform .05s ease, background .2s ease, border-color .2s ease;
+    }
+    button:hover { background:#161616; border-color:#3a3a3a; }
+    button:active { transform: translateY(1px); }
+    .footer { margin-top: 14px; opacity: .8; font-size: 13px; }
+    .row { display:flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .pill { font-size: 12px; border:1px solid #2a2a2a; padding: 6px 10px; border-radius: 999px; background:#121212; opacity:.9; }
+    .small { font-size: 14px; opacity:.9; }
+    .reset { margin-top: 14px; background:#f2f2f2; color:#111; border-color:#f2f2f2; font-weight: 650; }
+    .reset:hover { background:#ffffff; }
+    a { color: inherit; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>One Choice Too Fast</h1>
+      <p class="sub small">A Romeo & Juliet theme game about impulsive decisions and consequences.</p>
+
+      <div class="meters">
+        <div class="meter">
+          <div class="label"><span>Tragedy Meter</span><span id="tmVal">0</span></div>
+          <div class="bar"><div class="fill" id="tmBar"></div></div>
+          <div class="footer">Higher = more rushed choices → harsher outcomes.</div>
+        </div>
+        <div class="meter">
+          <div class="label"><span>Reputation</span><span id="repVal">50</span></div>
+          <div class="bar"><div class="fill" id="repBar"></div></div>
+          <div class="footer">How others view you (family, friends, society).</div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="pill" id="sceneTag">Scene 1</div>
+        <div class="pill" id="pathTag">Path: Balanced</div>
+      </div>
+
+      <div class="quote" id="quoteBox"></div>
+      <div class="scene" id="sceneText"></div>
+
+      <div class="choices" id="choices"></div>
+
+      <button class="reset" id="resetBtn" style="display:none;">Play Again</button>
+      <p class="footer">Tip for your presentation: explain how each choice shows the theme statement.</p>
+    </div>
+  </div>
+
+<script>
+  // Theme statement to show on-screen (can be used in your video)
+  const THEME = "Impulsive decisions driven by strong emotions often lead to irreversible consequences.";
+
+  // Game state
+  const state = {
+    tm: 0,      // tragedy meter 0..100
+    rep: 50,    // reputation 0..100
+    scene: "s1",
+    history: []
+  };
+
+  // Scenes (short + clear + school-friendly)
+  const scenes = {
+    s1: {
+      tag: "Act 1: The Party",
+      quote: "“My bounty is as boundless as the sea…”",
+      text: "You meet Juliet at the Capulet party. Everything feels intense and fast. You know your families are enemies.",
+      choices: [
+        {
+          text: "Act on emotion: sneak away and confess love immediately.",
+          tm: +18, rep: -6, next: "s2a",
+          note: "Rushed choice: strong emotion > reason."
+        },
+        {
+          text: "Pause: keep it respectful and learn more before acting.",
+          tm: -4, rep: +8, next: "s2b",
+          note: "Careful choice: slows down the consequences."
+        }
+      ]
+    },
+
+    s2a: {
+      tag: "Act 2: The Balcony",
+      quote: "“It is too rash, too unadvis’d, too sudden…”",
+      text: "Juliet warns that the love is moving too quickly. You feel sure anyway.",
+      choices: [
+        {
+          text: "Rush the plan: propose marriage tonight.",
+          tm: +20, rep: -5, next: "s3",
+          note: "Impulsivity increases risk."
+        },
+        {
+          text: "Slow down: promise devotion but delay marriage.",
+          tm: -6, rep: +6, next: "s3",
+          note: "Choosing patience reduces tragedy."
+        }
+      ]
+    },
+
+    s2b: {
+      tag: "Act 2: The Balcony",
+      quote: "“Wisely and slow; they stumble that run fast.”",
+      text: "You and Juliet agree feelings are real, but danger is real too.",
+      choices: [
+        {
+          text: "Keep it secret but take time to plan safely with Friar Laurence.",
+          tm: +6, rep: +3, next: "s3",
+          note: "Still risky, but more thoughtful."
+        },
+        {
+          text: "Choose honesty: consider telling someone trustworthy first.",
+          tm: -2, rep: +10, next: "s3",
+          note: "Honesty can prevent escalation."
+        }
+      ]
+    },
+
+    s3: {
+      tag: "Act 3: The Fight",
+      quote: "“A plague o’ both your houses!”",
+      text: "A street fight breaks out. Mercutio is hurt. Tybalt is furious. Your emotions spike: anger, grief, pride.",
+      choices: [
+        {
+          text: "Act on rage: challenge Tybalt immediately.",
+          tm: +25, rep: -10, next: "s4",
+          note: "A single impulsive act creates irreversible consequences."
+        },
+        {
+          text: "Step back: refuse the fight and seek help / peace.",
+          tm: -8, rep: +10, next: "s4",
+          note: "Restraint interrupts the tragedy chain."
+        }
+      ]
+    },
+
+    s4: {
+      tag: "Act 4: The Plan",
+      quote: "“Give me, give me! O, tell not me of fear!”",
+      text: "Juliet faces a forced marriage. A risky plan is offered. The situation is urgent and confusing.",
+      choices: [
+        {
+          text: "Choose the fastest solution: take the potion plan without backup.",
+          tm: +18, rep: -3, next: "end",
+          note: "Speed without communication = disaster."
+        },
+        {
+          text: "Demand communication: add a backup message + timing check.",
+          tm: -6, rep: +6, next: "end",
+          note: "Planning reduces irreversible outcomes."
+        }
+      ]
+    },
+
+    end: {
+      tag: "Final: Consequences",
+      quote: "Theme: " + THEME,
+      text: "",
+      choices: []
+    }
+  };
+
+  // Helpers
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+  function updateUI() {
+    document.getElementById("tmVal").textContent = state.tm;
+    document.getElementById("repVal").textContent = state.rep;
+
+    document.getElementById("tmBar").style.width = state.tm + "%";
+    document.getElementById("repBar").style.width = state.rep + "%";
+
+    const scene = scenes[state.scene];
+    document.getElementById("sceneTag").textContent = scene.tag;
+
+    // Path label based on tragedy meter
+    let path = "Balanced";
+    if (state.tm >= 70) path = "Spiraling Tragedy";
+    else if (state.tm >= 40) path = "Risky & Rushed";
+    else if (state.tm <= 15) path = "Careful & Aware";
+    document.getElementById("pathTag").textContent = "Path: " + path;
+
+    document.getElementById("quoteBox").textContent = scene.quote;
+    document.getElementById("sceneText").textContent = scene.text;
+
+    const choicesDiv = document.getElementById("choices");
+    choicesDiv.innerHTML = "";
+
+    if (state.scene === "end") {
+      renderEnding();
+      return;
+    }
+
+    scene.choices.forEach((c, idx) => {
+      const btn = document.createElement("button");
+      btn.textContent = c.text;
+      btn.addEventListener("click", () => choose(idx));
+      choicesDiv.appendChild(btn);
+
+      const note = document.createElement("div");
+      note.className = "footer";
+      note.textContent = "Why it fits the theme: " + c.note;
+      choicesDiv.appendChild(note);
+    });
+  }
+
+  function choose(choiceIndex) {
+    const scene = scenes[state.scene];
+    const c = scene.choices[choiceIndex];
+
+    state.history.push({ scene: state.scene, choice: c.text, tm: c.tm, rep: c.rep });
+    state.tm = clamp(state.tm + c.tm, 0, 100);
+    state.rep = clamp(state.rep + c.rep, 0, 100);
+    state.scene = c.next;
+
+    updateUI();
+  }
+
+  function renderEnding() {
+    const choicesDiv = document.getElementById("choices");
+
+    // Determine ending based on tragedy meter + reputation
+    let endingTitle = "";
+    let endingText = "";
+
+    if (state.tm >= 75) {
+      endingTitle = "Ending: Too Late";
+      endingText =
+        "Your choices were driven by urgency and emotion. The tragedy chain escalated fast, and the consequences became irreversible — just like the play’s final outcome.";
+    } else if (state.tm >= 45) {
+      endingTitle = "Ending: Preventable Loss";
+      endingText =
+        "Some choices were rushed, some were careful. The situation still spiraled because one impulsive moment can outweigh many good decisions.";
+    } else {
+      endingTitle = "Ending: Tragedy Interrupted (Alternate Outcome)";
+      endingText =
+        "You chose patience and planning. You reduced the chain of harm and showed how slowing down can prevent irreversible consequences.";
+    }
+
+    // Show summary
+    scenes.end.text = endingTitle + " — " + endingText;
+
+    document.getElementById("sceneText").textContent = scenes.end.text;
+
+    const recap = document.createElement("div");
+    recap.className = "quote";
+    recap.innerHTML = "<strong>Your choices recap:</strong><br>" + state.history.map(h =>
+      "• (" + scenes[h.scene].tag + ") " + h.choice
+    ).join("<br>");
+    choicesDiv.appendChild(recap);
+
+    const resetBtn = document.getElementById("resetBtn");
+    resetBtn.style.display = "block";
+  }
+
+  function resetGame() {
+    state.tm = 0;
+    state.rep = 50;
+    state.scene = "s1";
+    state.history = [];
+    document.getElementById("resetBtn").style.display = "none";
+    updateUI();
+  }
+
+  document.getElementById("resetBtn").addEventListener("click", resetGame);
+
+  // Start
+  updateUI();
+</script>
+</body>
+</html>
